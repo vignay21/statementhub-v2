@@ -12,10 +12,11 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Always allow Next.js internals, auth APIs, favicon, and login page
+  // Always allow Next.js internals, auth APIs, cron endpoints, favicon, and login page
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api/auth") ||
+    pathname.startsWith("/api/cron") ||
     pathname.startsWith("/favicon.ico") ||
     pathname === "/login"
   ) {
