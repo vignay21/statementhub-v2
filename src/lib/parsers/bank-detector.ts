@@ -14,7 +14,14 @@ export function inferBank(
 
   // 1. Direct header / filename matching
   if (combined.includes("hdfc")) return "HDFC Bank";
-  if (combined.includes("icici") || combined.includes("icic") || (combined.includes("transactions list -") && !combined.includes("canara") && !combined.includes("hdfc") && !combined.includes("sbi"))) return "ICICI Bank";
+  if (
+    combined.includes("icici") ||
+    combined.includes("icic") ||
+    combined.includes("optransactionhistory") ||
+    (combined.includes("transactions list -") && !combined.includes("canara") && !combined.includes("hdfc") && !combined.includes("sbi"))
+  ) {
+    return "ICICI Bank";
+  }
   if (combined.includes("canara") || combined.includes("cnrb") || combined.includes("syndicate")) return "Canara Bank";
   if (combined.includes("axis") || combined.includes("utib")) return "Axis Bank";
   if (combined.includes("kotak") || combined.includes("kkbk")) return "Kotak Bank";

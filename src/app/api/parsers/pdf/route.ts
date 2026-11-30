@@ -7,6 +7,7 @@ import { computeFingerprint } from "@/lib/business/fingerprint";
 import { extractPartyMatchKey } from "@/lib/business/party-match-key";
 import { resolvePartyName } from "@/lib/business/party-resolver";
 import { extractIdentifier, isIFSCCode } from "@/lib/parsers/utr-extractor";
+import { inferBank } from "@/lib/parsers/bank-detector";
 import { Transaction } from "@/types/transaction";
 
 export async function POST(req: NextRequest) {
@@ -45,17 +46,19 @@ export async function POST(req: NextRequest) {
     const base64Data = Buffer.from(arrayBuffer).toString("base64");
 
     const prompt = `You are an expert banking statement extraction engine.
-Extract all individual bank transactions from this PDF statement into a clean tabular JSON format.
-Each transaction must have:
-- "date": Transaction date in DD-MM-YYYY format.
-- "description": Full transaction narration or description.
-- "debit": Withdrawal/debit amount as a number (or 0/null if credit).
-- "credit": Deposit/credit amount as a number (or 0/null if debit).
-- "reference": Cheque number, UTR, UPI transaction ID, or IMPS reference if available, else empty string.
-- "balance": Account balance after transaction as a number, or null if not available.
-- "bank": Detected issuing bank name (e.g. HDFC Bank, Canara Bank, ICICI Bank, SBI, Axis Bank), else "Other Bank".
+Extract all individual bank transactions from this PDF statement into a clean JSON object.
+First, identify the SINGLE issuing bank of this entire PDF statement from the bank logo/header at the top of the document (e.g. "HDFC Bank", "Canara Bank", "ICICI Bank", "SBI", "Axis Bank", "Kotak Bank").
+IMPORTANT: Do NOT use the counterparty/customer bank names found inside UPI or NEFT narrations (e.g. "Payment fr/State Bank", "UNION BANK", "YES BANK") as the statement bank. Every transaction in a single PDF belongs to the SAME issuing bank.
 
-Return ONLY a valid JSON array of objects.`;
+Return ONLY a valid JSON object with:
+- "statementBank": The single issuing bank name for the whole statement (e.g. "ICICI Bank", "HDFC Bank", "Canara Bank", "SBI", "Axis Bank", "Kotak Bank").
+- "transactions": Array of objects, each with:
+  - "date": Transaction date in DD-MM-YYYY format.
+  - "description": Full transaction narration or description.
+  - "debit": Withdrawal/debit amount as a number (or 0/null if credit).
+  - "credit": Deposit/credit amount as a number (or 0/null if debit).
+  - "reference": Cheque number, UTR, UPI transaction ID, or IMPS reference if available, else empty string.
+  - "balance": Account balance after transaction as a number, or null if not available.`;
 
     // Query live available models on this key and try in order of priority
     const modelsToTry = await fetchLiveGeminiModels(customKey);
@@ -100,16 +103,28 @@ Return ONLY a valid JSON array of objects.`;
     }
 
     let parsedList: any[] = [];
+    let aiStatementBank = "";
     try {
-      parsedList = JSON.parse(responseText);
-      if (!Array.isArray(parsedList)) {
-        if (parsedList && typeof parsedList === "object") {
-          parsedList = (parsedList as any).transactions || (parsedList as any).data || [];
-        }
+      const parsedJson = JSON.parse(responseText);
+      if (Array.isArray(parsedJson)) {
+        parsedList = parsedJson;
+      } else if (parsedJson && typeof parsedJson === "object") {
+        aiStatementBank = String(parsedJson.statementBank || parsedJson.bank || "").trim();
+        parsedList = parsedJson.transactions || parsedJson.data || [];
       }
     } catch {
       throw new Error("Failed to parse Gemini AI response into valid transaction list.");
     }
+
+    // Determine one single authoritative bank for the entire PDF statement
+    const sampleDescs = parsedList
+      .slice(0, 40)
+      .map((item: any) => String(item?.description || item?.Description || item?.narration || ""));
+    const inferred = inferBank(file.name, aiStatementBank ? [aiStatementBank] : [], sampleDescs);
+    const statementBank =
+      inferred !== "Unknown Bank"
+        ? inferred
+        : aiStatementBank || "Other Bank";
 
     const transactions: Transaction[] = [];
 
@@ -121,7 +136,7 @@ Return ONLY a valid JSON array of objects.`;
 
       const desc = String(item.description || item.Description || item.narration || "").trim();
       const ref = String(item.reference || item.Reference || item.utr || item.ref || "").trim();
-      const bank = String(item.bank || item.Bank || "Other Bank").trim();
+      const bank = statementBank;
 
       const debitAmt = parseAmount(item.debit || 0).amount;
       const creditAmt = parseAmount(item.credit || 0).amount;
