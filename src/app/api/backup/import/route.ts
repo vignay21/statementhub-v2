@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/client";
 import { syncTransactionsWithDB } from "@/lib/supabase/transactions";
-import { savePartyNameInDB, savePartyMappingInDB } from "@/lib/supabase/party-mappings";
 import { computeFingerprint } from "@/lib/business/fingerprint";
 import { normalizeDate } from "@/lib/formatters/date";
 import { parseAmount } from "@/lib/parsers/amount-parser";
-import { extractPartyMatchKey } from "@/lib/business/party-match-key";
+import { extractPartyMatchKey, sanitizePartyKey } from "@/lib/business/party-match-key";
 import { resolvePartyName } from "@/lib/business/party-resolver";
 import { cleanUTR } from "@/lib/business/utr-refiner";
 import { Transaction } from "@/types/transaction";
@@ -118,22 +117,36 @@ export async function POST(req: NextRequest) {
     }
 
     const storedParties = Array.from(storedPartiesSet);
+    const nowIso = new Date().toISOString();
+
+    // Batch upsert all party names and party mappings in chunks (avoids sequential DB timeouts)
+    const mappingRowsMap = new Map<string, { match_key: string; party_name: string; updated_at: string }>();
 
     for (const name of storedParties) {
-      try {
-        await savePartyNameInDB(client, name);
-      } catch (err) {
-        console.warn("Failed to restore party name:", name, err);
+      const cleanName = name.trim();
+      const mk = sanitizePartyKey(cleanName);
+      if (cleanName && mk && !mk.startsWith("__meta_")) {
+        mappingRowsMap.set(mk, { match_key: mk, party_name: cleanName, updated_at: nowIso });
       }
     }
 
     for (const mapping of partyMappings) {
-      if (mapping.match_key && mapping.party_name) {
-        try {
-          await savePartyMappingInDB(client, mapping.match_key, mapping.party_name);
-        } catch (err) {
-          console.warn("Failed to restore mapping:", mapping, err);
-        }
+      const mk = mapping.match_key.trim();
+      const pn = mapping.party_name.trim();
+      if (mk && pn && !mk.startsWith("__meta_")) {
+        mappingRowsMap.set(mk, { match_key: mk, party_name: pn, updated_at: nowIso });
+      }
+    }
+
+    const allMappingRows = Array.from(mappingRowsMap.values());
+    const MAPPING_BATCH_SIZE = 200;
+    for (let i = 0; i < allMappingRows.length; i += MAPPING_BATCH_SIZE) {
+      const batch = allMappingRows.slice(i, i + MAPPING_BATCH_SIZE);
+      const { error: mapUpsertErr } = await (client as any)
+        .from("party_mappings")
+        .upsert(batch, { onConflict: "match_key" });
+      if (mapUpsertErr) {
+        console.warn("Batch party_mappings restore warning:", mapUpsertErr.message);
       }
     }
 
