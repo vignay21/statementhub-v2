@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { normalizeDate } from "@/lib/formatters/date";
+import { parseAmount } from "@/lib/parsers/amount-parser";
 import { detectContraTransfers } from "@/lib/business/contra-detector";
 import { cleanUTR, cleanTransactionUTR } from "@/lib/business/utr-refiner";
 import { deduplicateTransactions } from "@/lib/business/deduplication";
@@ -71,6 +72,13 @@ async function runAll() {
     assert.equal(normalizeDate(""), "");
     assert.equal(normalizeDate(null), "");
     assert.equal(normalizeDate(undefined), "");
+  });
+
+  test("Parses Canara CSV Excel-quoted formula values like ='01-12-2026 13:35:28'", () => {
+    assert.equal(normalizeDate('="01-12-2026 13:35:28"'), "01-12-2026");
+    assert.equal(normalizeDate('="01 Nov 2026"'), "01-11-2026");
+    assert.equal(parseAmount('="490.00"').amount, 490);
+    assert.equal(parseAmount('="6.00"').amount, 6);
   });
 
   // 2. Contra Detector Tests (B2)

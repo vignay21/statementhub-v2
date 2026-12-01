@@ -25,7 +25,9 @@ export function normalizeDate(raw: string | number | Date | null | undefined): s
     }
   }
 
-  const str = String(raw).trim();
+  let str = String(raw).trim();
+  const eqMatch = str.match(/^="([\s\S]*)"$/);
+  if (eqMatch) str = eqMatch[1].trim();
   if (!str) return "";
 
   // Common Indian patterns: DD-MM-YYYY or DD/MM/YYYY or DD.MM.YYYY

@@ -13,7 +13,14 @@ export async function parseCSVStatement(file: File): Promise<ImportedStatement> 
       skipEmptyLines: true,
       complete: async (results) => {
         try {
-          const rawRows = results.data;
+          // Strip Excel formula-quoting wrappers like ="01-12-2026 13:35:28" or ="490.00"
+          const rawRows = (results.data || []).map((row) =>
+            row.map((cell) => {
+              const s = String(cell ?? "").trim();
+              const match = s.match(/^="([\s\S]*)"$/);
+              return match ? match[1].trim() : s;
+            })
+          );
           if (!rawRows || rawRows.length === 0) {
             throw new Error(`File ${file.name} is empty.`);
           }

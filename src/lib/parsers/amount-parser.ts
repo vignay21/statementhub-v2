@@ -9,6 +9,8 @@ export function parseAmount(val: any): { amount: number; raw: number } {
   }
 
   let text = String(val).trim();
+  const eqMatch = text.match(/^="([\s\S]*)"$/);
+  if (eqMatch) text = eqMatch[1].trim();
   if (!text) return { amount: 0, raw: 0 };
 
   // Strip currency prefixes and commas
