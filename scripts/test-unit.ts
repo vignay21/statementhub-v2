@@ -526,6 +526,17 @@ async function runAll() {
     assert.equal(resolvePartyName("MMT/IMPS/623620529993/selftransfer/LakshmiDev/CNRB0006850"), "SELF TRANSFER");
   });
 
+  test("extractPartyMatchKey & resolvePartyName handle NEFT Cr formats and SRI NITHYA HYD accurately", () => {
+    const nithyaNeft = "NEFT Cr-IN42632157189093-ICIC0SF0002-SRI NITHYA PHARMA-";
+    const insuranceNeft = "NEFT CR-HSBC0110005-CANARA HSBC LIFE INSURANCE COMPANY-JHANSI KOMAKULA-HSBCN32309207523";
+    assert.equal(extractPartyMatchKey(nithyaNeft), "SRI NITHYA PHARMA");
+    assert.equal(extractPartyMatchKey(insuranceNeft), "CANARA HSBC LIFE INSURANCE COMPANY");
+    assert.equal(resolvePartyName(nithyaNeft), "SRI NITHYA HYD");
+    assert.equal(resolvePartyName("MB NEFT Dr CNRBH00166640385 SRI NITHYA ICIC0000244 630505034713 SriNithyaInvoice"), "SRI NITHYA HYD");
+    assert.equal(resolvePartyName("UPI/DR/010354778066/Bank Acco/ICIC/**0505034713/SriNithy"), "SRI NITHYA HYD");
+    assert.equal(resolvePartyName(insuranceNeft, "NEFT CR", { "NEFT CR": "SRI NITHYA HYD" }), "");
+  });
+
   console.log("\n=======================================================");
   console.log(`  Test Results: ${passed} Passed, ${failed} Failed`);
   console.log("=======================================================\n");

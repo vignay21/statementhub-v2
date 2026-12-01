@@ -15,11 +15,23 @@ export function resolvePartyName(
   const matchKey = (partyMatchKey || extractPartyMatchKey(desc)).trim().toUpperCase();
   const sanitizedDesc = sanitizePartyKey(desc);
 
-  // 1. Lookup in partyMappings
+  // 1. Lookup in partyMappings (ignoring dangerous generic prefixes)
+  const GENERIC_KEYS = new Set([
+    "NEFT CR",
+    "NEFT DR",
+    "RTGS CR",
+    "RTGS DR",
+    "MMT",
+    "IMPS",
+    "UPI",
+    "TRANSFER",
+    "PAYMENT",
+  ]);
   if (partyMappings) {
     const getMapping = (key: string): string | undefined => {
       if (!key) return undefined;
       const upper = key.trim().toUpperCase();
+      if (GENERIC_KEYS.has(upper)) return undefined;
       if (partyMappings instanceof Map) {
         return partyMappings.get(upper) || partyMappings.get(key.trim());
       }
@@ -57,6 +69,11 @@ export function resolvePartyName(
     /CNRB0006850/i.test(desc)
   ) {
     return "SELF TRANSFER";
+  }
+
+  // 5. Sri Nithya Pharma / Sri Nithya Hyd (NEFT, IMPS, and UPI account 0505034713)
+  if (/SRI\s*NITHYA|SRINITHY|0505034713/i.test(desc)) {
+    return "SRI NITHYA HYD";
   }
 
   return "";

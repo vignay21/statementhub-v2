@@ -49,16 +49,40 @@ export function extractPartyMatchKey(description: string): string {
     }
   }
 
-  // 4. NEFT pattern: MB NEFT Dr <ref> <PARTY> <IFSC>
-  const neftMatch = desc.match(/NEFT\s+(?:Cr|Dr)[-\s]+[A-Z0-9]+\s+([A-Za-z0-9\s]+?)(?:\s+[A-Z]{4}0[A-Z0-9]{6}|$)/i);
-  if (neftMatch && neftMatch[1]) {
-    return sanitizePartyKey(neftMatch[1]);
+  // 4. NEFT / RTGS pattern (space-separated or hyphen-separated):
+  // e.g. "MB NEFT Dr CNRBH00158239897 LAKSHMI BALAJI AGENCIES H IDIB000B052"
+  // e.g. "NEFT Cr-IN42632157189093-ICIC0SF0002-SRI NITHYA PHARMA-"
+  // e.g. "NEFT CR-HSBC0110005-CANARA HSBC LIFE INSURANCE COMPANY-..."
+  if (/^(?:MB\s+)?(?:NEFT|RTGS)\s+(?:CR|DR)\b/i.test(desc)) {
+    const hyphenParts = desc.split("-").map((p) => p.trim()).filter(Boolean);
+    if (hyphenParts.length >= 3 && /^(?:NEFT|RTGS)\s+(?:CR|DR)$/i.test(hyphenParts[0])) {
+      for (let i = 1; i < hyphenParts.length; i++) {
+        const part = hyphenParts[i];
+        // Skip reference numbers, IFSC codes (e.g. ICIC0SF0002, HSBC0110005), and short tokens
+        if (
+          part.length > 2 &&
+          !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(part) &&
+          !/^(?:IN\d+|MB\d+|CR|DR|\d+)$/i.test(part) &&
+          !/^[A-Z]{2,5}\d{6,}$/i.test(part)
+        ) {
+          return sanitizePartyKey(part);
+        }
+      }
+    }
+
+    const neftMatch = desc.match(/(?:NEFT|RTGS)\s+(?:Cr|Dr)[-\s]+[A-Z0-9]+\s+([A-Za-z0-9\s]+?)(?:\s+[A-Z]{4}0[A-Z0-9]{6}|$)/i);
+    if (neftMatch && neftMatch[1]) {
+      return sanitizePartyKey(neftMatch[1]);
+    }
   }
 
-  // 5. Hyphen prefix: NEFT-PARTY-..., RTGS-PARTY-...
+  // 5. Hyphen prefix: UPI-PARTY-..., NEFT-PARTY-..., RTGS-PARTY-...
   const hyphenMatch = desc.match(/^(?:UPI|NEFT|RTGS|IMPS)-([^-/]+)/i);
   if (hyphenMatch && hyphenMatch[1]) {
-    return sanitizePartyKey(hyphenMatch[1]);
+    const candidate = sanitizePartyKey(hyphenMatch[1]);
+    if (candidate && !/^(?:NEFT\s*CR|NEFT\s*DR|RTGS\s*CR|RTGS\s*DR|CR|DR|MMT|UPI|IMPS)$/i.test(candidate)) {
+      return candidate;
+    }
   }
 
   // 6. Cash deposit narrations: preserve full phrase (e.g., BY CASH -PARKAL SIKINDER)
@@ -66,10 +90,15 @@ export function extractPartyMatchKey(description: string): string {
     return sanitizePartyKey(desc);
   }
 
-  // Fallback: take first meaningful chunk
+  // Fallback: take first meaningful chunk (excluding generic prefixes & IFSC codes)
   const chunks = desc.split(/[/:-]/).map((c) => c.trim()).filter(Boolean);
   for (const chunk of chunks) {
-    if (chunk.length > 3 && !/^\d+$/.test(chunk) && !/^(TRANSFER|PAYMENT|DEPOSIT|WITHDRAWAL)$/i.test(chunk)) {
+    if (
+      chunk.length > 3 &&
+      !/^\d+$/.test(chunk) &&
+      !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(chunk) &&
+      !/^(?:TRANSFER|PAYMENT|DEPOSIT|WITHDRAWAL|NEFT\s*CR|NEFT\s*DR|RTGS\s*CR|RTGS\s*DR|MMT|IMPS|UPI)$/i.test(chunk)
+    ) {
       return sanitizePartyKey(chunk);
     }
   }
