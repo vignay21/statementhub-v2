@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/client";
-import { buildFullBackupSnapshot } from "@/lib/backup/snapshot";
+import { buildFullBackupSnapshot, formatBackupFilename } from "@/lib/backup/snapshot";
 
 export async function GET() {
   try {
@@ -14,7 +14,7 @@ export async function GET() {
     return new NextResponse(JSON.stringify(backup, null, 2), {
       headers: {
         "Content-Type": "application/json",
-        "Content-Disposition": `attachment; filename=statementhub_backup_${new Date().toISOString().split("T")[0]}.json`,
+        "Content-Disposition": `attachment; filename=${formatBackupFilename()}`,
       },
     });
   } catch (err: any) {

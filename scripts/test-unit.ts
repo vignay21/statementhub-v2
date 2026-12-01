@@ -14,6 +14,11 @@ import { filterAndSortModelObjects } from "@/lib/ai/gemini-models";
 import { getGeminiClient } from "@/lib/ai/gemini-client";
 import { extractPartyMatchKey } from "@/lib/business/party-match-key";
 import { resolvePartyName } from "@/lib/business/party-resolver";
+import {
+  formatBackupFilename,
+  extractBackupTimestamp,
+  sortBackupFilesNewestFirst,
+} from "@/lib/backup/snapshot";
 import { Transaction } from "@/types/transaction";
 
 let passed = 0;
@@ -535,6 +540,42 @@ async function runAll() {
     assert.equal(resolvePartyName("MB NEFT Dr CNRBH00166640385 SRI NITHYA ICIC0000244 630505034713 SriNithyaInvoice"), "SRI NITHYA HYD");
     assert.equal(resolvePartyName("UPI/DR/010354778066/Bank Acco/ICIC/**0505034713/SriNithy"), "SRI NITHYA HYD");
     assert.equal(resolvePartyName(insuranceNeft, "NEFT CR", { "NEFT CR": "SRI NITHYA HYD" }), "");
+  });
+
+  // 9. Cloud Backup Filename & Chronological Sorting
+  console.log("\n--- 9. Cloud Backup Filename & Chronological Sorting ---");
+  test("formatBackupFilename formats date as DD-MM-YYYY", () => {
+    const d = new Date(Date.UTC(2026, 11, 1, 2, 10, 0)); // Dec 1, 2026
+    assert.equal(formatBackupFilename(d), "statementhub_backup_01-12-2026.json");
+  });
+
+  test("extractBackupTimestamp parses both DD-MM-YYYY and legacy YYYY-MM-DD", () => {
+    assert.equal(
+      extractBackupTimestamp("statementhub_backup_01-12-2026.json"),
+      Date.UTC(2026, 11, 1)
+    );
+    assert.equal(
+      extractBackupTimestamp("statementhub_backup_2026-11-30.json"),
+      Date.UTC(2026, 10, 30)
+    );
+  });
+
+  test("sortBackupFilesNewestFirst sorts DD-MM-YYYY backups chronologically, not alphabetically", () => {
+    const sorted = sortBackupFilesNewestFirst([
+      { name: "statementhub_backup_30-11-2026.json" },
+      { name: "statementhub_backup_15-11-2026.json" },
+      { name: "statementhub_backup_01-12-2026.json" },
+      { name: "statementhub_backup_02-12-2026.json" },
+    ]);
+    assert.deepEqual(
+      sorted.map((f) => f.name),
+      [
+        "statementhub_backup_02-12-2026.json",
+        "statementhub_backup_01-12-2026.json",
+        "statementhub_backup_30-11-2026.json",
+        "statementhub_backup_15-11-2026.json",
+      ]
+    );
   });
 
   console.log("\n=======================================================");

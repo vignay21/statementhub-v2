@@ -5,6 +5,7 @@ import {
   DEFAULT_RETENTION_DAYS,
   ensureBackupsBucket,
   runCloudBackup,
+  sortBackupFilesNewestFirst,
 } from "@/lib/backup/snapshot";
 
 // GET: List available cloud backups OR download a specific backup file
@@ -55,14 +56,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const backups = (files || [])
-      .filter((f) => f.name.endsWith(".json"))
-      .sort((a, b) => b.name.localeCompare(a.name))
-      .map((f) => ({
-        name: f.name,
-        size: f.metadata?.size || 0,
-        updated_at: f.updated_at || f.created_at || null,
-      }));
+    const backups = sortBackupFilesNewestFirst(
+      (files || []).filter((f) => f.name.endsWith(".json"))
+    ).map((f) => ({
+      name: f.name,
+      size: f.metadata?.size || 0,
+      updated_at: f.updated_at || f.created_at || null,
+    }));
 
     return NextResponse.json({
       success: true,
