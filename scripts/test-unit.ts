@@ -512,6 +512,12 @@ async function runAll() {
     assert.equal(resolvePartyName(narration), "HNK HOME LOAN EMI");
   });
 
+  test("resolvePartyName maps ICICI->Canara MMT/IMPS transfers to 'SELF TRANSFER'", () => {
+    const narration = "MMT/IMPS/633519306221/LAKSHMIDEVIAGEN/CNRB0006850";
+    assert.equal(resolvePartyName(narration), "SELF TRANSFER");
+    assert.equal(resolvePartyName("MMT/IMPS/623620529993/selftransfer/LakshmiDev/CNRB0006850"), "SELF TRANSFER");
+  });
+
   console.log("\n=======================================================");
   console.log(`  Test Results: ${passed} Passed, ${failed} Failed`);
   console.log("=======================================================\n");

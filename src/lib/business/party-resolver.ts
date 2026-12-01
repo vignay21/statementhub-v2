@@ -50,6 +50,15 @@ export function resolvePartyName(
     return "HNK HOME LOAN EMI";
   }
 
+  // 4. ICICI -> Canara internal self-transfers (MMT/IMPS or INF/NEFT to LAKSHMIDEVIAGEN / CNRB0006850)
+  if (
+    /(?:MMT\/IMPS|INF\/NEFT)/i.test(desc) &&
+    /(?:LAKSHMI\s*DEVI|LAKSHMIDEV|SELFTRANSFER)/i.test(desc) &&
+    /CNRB0006850/i.test(desc)
+  ) {
+    return "SELF TRANSFER";
+  }
+
   return "";
 }
 
