@@ -174,6 +174,7 @@ export function TransactionTable({
       "Self Transfer": t.is_self_transfer ? "Yes" : "No",
       "Fixed Deposit": t.is_fd_investment ? "Yes" : "No",
       "Insurance Claim": t.is_insurance_claim ? "Yes" : "No",
+      "Rejected Cheque": t.is_rejected_cheque ? "Yes" : "No",
       "Party Match Key": t.party_match_key,
       "Source File": t.source_file,
     }));
@@ -224,11 +225,11 @@ export function TransactionTable({
                 <th className="py-3 px-3 whitespace-nowrap w-[95px]">Date</th>
                 <th className="py-3 px-3 min-w-[220px] max-w-[380px]">Description</th>
                 <th className="py-3 px-3 min-w-[150px] max-w-[220px]">Party Name (Editable)</th>
+                <th className="py-3 px-3 text-center whitespace-nowrap w-[110px]">Tags</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap w-[120px]">Amount</th>
                 <th className="py-3 px-3 text-center whitespace-nowrap w-[85px]">Type</th>
                 <th className="py-3 px-3 whitespace-nowrap w-[170px]">UTR / Reference</th>
                 <th className="py-3 px-3 text-right whitespace-nowrap w-[115px]">Balance</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap w-[90px]">Tags</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 font-normal">
@@ -350,6 +351,35 @@ export function TransactionTable({
                         )}
                       </td>
 
+                      {/* Tags (Chq Rejected / Contra / FD / Insurance / Duplicate UTR) */}
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap w-[110px] space-x-1">
+                        {t.is_rejected_cheque && (
+                          <Badge className="text-[10px] py-0 px-1.5 bg-rose-500/15 text-rose-400 border border-rose-500/30">
+                            Chq Rejected
+                          </Badge>
+                        )}
+                        {t.is_duplicate_utr && (
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-amber-500/10 text-amber-400 border-amber-500/30">
+                            Dup UTR
+                          </Badge>
+                        )}
+                        {t.is_self_transfer && (
+                          <Badge variant="warning" className="text-[10px] py-0 px-1.5">
+                            Contra
+                          </Badge>
+                        )}
+                        {t.is_fd_investment && (
+                          <Badge variant="default" className="text-[10px] py-0 px-1.5">
+                            {t.type === "Credit" ? "FD Return" : "FD/Invest"}
+                          </Badge>
+                        )}
+                        {t.is_insurance_claim && (
+                          <Badge className="text-[10px] py-0 px-1.5 bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            Insurance
+                          </Badge>
+                        )}
+                      </td>
+
                       {/* Amount */}
                       <td
                         className={`py-2.5 px-3 text-right font-mono font-semibold whitespace-nowrap w-[120px] ${
@@ -404,30 +434,6 @@ export function TransactionTable({
                         {t.balance !== null && t.balance !== undefined
                           ? formatINR(t.balance, "₹ ")
                           : "-"}
-                      </td>
-
-                      {/* Tags (Contra / FD / Duplicate UTR) */}
-                      <td className="py-2.5 px-3 text-center whitespace-nowrap w-[110px] space-x-1">
-                        {t.is_duplicate_utr && (
-                          <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-amber-500/10 text-amber-400 border-amber-500/30">
-                            Dup UTR
-                          </Badge>
-                        )}
-                        {t.is_self_transfer && (
-                          <Badge variant="warning" className="text-[10px] py-0 px-1.5">
-                            Contra
-                          </Badge>
-                        )}
-                        {t.is_fd_investment && (
-                          <Badge variant="default" className="text-[10px] py-0 px-1.5">
-                            {t.type === "Credit" ? "FD Return" : "FD/Invest"}
-                          </Badge>
-                        )}
-                        {t.is_insurance_claim && (
-                          <Badge className="text-[10px] py-0 px-1.5 bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                            Insurance
-                          </Badge>
-                        )}
                       </td>
                     </tr>
                   );

@@ -8,6 +8,7 @@ import { SearchMode, PeriodFilter, SortOrder } from "@/types/search";
 import { detectContraTransfers } from "@/lib/business/contra-detector";
 import { detectFixedDeposits } from "@/lib/business/fd-detector";
 import { detectInsuranceClaims } from "@/lib/business/insurance-detector";
+import { detectRejectedCheques } from "@/lib/business/cheque-reject-detector";
 import { parseDateToTime } from "@/lib/formatters/date";
 import { getLocalGeminiUsage } from "@/lib/ai/usage-tracker";
 import { StorageStats } from "@/lib/supabase/storage-stats";
@@ -212,6 +213,7 @@ export default function Home() {
     const contraFlags = detectContraTransfers(transactions);
     const fdFlags = detectFixedDeposits(transactions);
     const insuranceFlags = detectInsuranceClaims(transactions);
+    const rejectedChequeFlags = detectRejectedCheques(transactions);
 
     // Compute duplicate UTRs
     const utrCounts: Record<string, number> = {};
@@ -229,6 +231,7 @@ export default function Home() {
         is_self_transfer: contraFlags[i],
         is_fd_investment: fdFlags[i],
         is_insurance_claim: insuranceFlags[i],
+        is_rejected_cheque: rejectedChequeFlags[i],
         is_duplicate_utr: Boolean(u.length > 3 && utrCounts[u] > 1),
       };
     });

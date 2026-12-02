@@ -14,6 +14,7 @@ import { filterAndSortModelObjects } from "@/lib/ai/gemini-models";
 import { getGeminiClient } from "@/lib/ai/gemini-client";
 import { extractPartyMatchKey } from "@/lib/business/party-match-key";
 import { resolvePartyName } from "@/lib/business/party-resolver";
+import { detectRejectedCheques } from "@/lib/business/cheque-reject-detector";
 import {
   formatBackupFilename,
   extractBackupTimestamp,
@@ -576,6 +577,50 @@ async function runAll() {
         "statementhub_backup_15-11-2026.json",
       ]
     );
+  });
+
+  // 10. Rejected / Bounced Cheque Detector
+  console.log("\n--- 10. Rejected / Bounced Cheque Detector ---");
+  test("detectRejectedCheques flags both REJECT:266:FUNDS INSUFFICIENT and its paired CLG/000266 credit", () => {
+    const sample: Transaction[] = [
+      {
+        fingerprint: "rej-1",
+        bank: "ICICI Bank",
+        date: "25-11-2026",
+        description: "REJECT:266:FUNDS INSUFFICIENT",
+        party_name: "",
+        amount: 13376,
+        type: "Debit",
+        utr: "",
+        party_match_key: "",
+        source_file: "icici.xlsx",
+      },
+      {
+        fingerprint: "upi-1",
+        bank: "ICICI Bank",
+        date: "25-11-2026",
+        description: "UPI/NAGARAJU M/XX6149@ybl/Payment",
+        party_name: "LAXMI NARASIMHA M/S PKL",
+        amount: 1000,
+        type: "Credit",
+        utr: "507394798309",
+        party_match_key: "NAGARAJU M",
+        source_file: "icici.xlsx",
+      },
+      {
+        fingerprint: "clg-1",
+        bank: "ICICI Bank",
+        date: "25-11-2026",
+        description: "CLG/SANDEEP VENKATATYA RACH/000266/HDF/25.11.2026",
+        party_name: "",
+        amount: 13376,
+        type: "Credit",
+        utr: "000266",
+        party_match_key: "SANDEEP VENKATATYA RACH",
+        source_file: "icici.xlsx",
+      },
+    ];
+    assert.deepEqual(detectRejectedCheques(sample), [true, false, true]);
   });
 
   console.log("\n=======================================================");
