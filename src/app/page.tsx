@@ -613,16 +613,6 @@ export default function Home() {
   const filteredTransactions = useMemo(() => {
     let result = periodFilteredTransactions;
 
-    // Exclude Contra
-    if (excludeContra) {
-      result = result.filter((t) => !t.is_self_transfer);
-    }
-
-    // Exclude FD
-    if (excludeFD) {
-      result = result.filter((t) => !t.is_fd_investment);
-    }
-
     // Search query filter
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
@@ -676,8 +666,6 @@ export default function Home() {
     });
   }, [
     periodFilteredTransactions,
-    excludeContra,
-    excludeFD,
     searchQuery,
     searchMode,
     sortOrder,
