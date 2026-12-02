@@ -6,6 +6,14 @@ export async function hashAccessCode(code: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+export async function hashFinancialsPin(pin: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(`sh_pin_v1:${pin.trim()}`);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function getValidAccessCodes(): string[] {
   const raw = process.env.APP_ACCESS_CODE || "";
   return raw

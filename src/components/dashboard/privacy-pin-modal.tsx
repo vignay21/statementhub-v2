@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Lock, KeyRound, X, ShieldCheck, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { hashFinancialsPin } from "@/lib/auth";
 
 interface PrivacyPinModalProps {
   isOpen: boolean;
@@ -25,9 +26,32 @@ export function PrivacyPinModal({ isOpen, onClose, onSuccess }: PrivacyPinModalP
   const [showDigits, setShowDigits] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const pinHashRef = useRef<string | null>(null);
+
+  const prefetchPinHash = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/pin", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.hash) {
+          pinHashRef.current = data.hash;
+        }
+      }
+    } catch {
+      // Fallback to POST verification if prefetch fails
+    }
+  }, []);
+
+  // Prefetch salted PIN hash on dashboard mount so unlocking is instantaneous
+  useEffect(() => {
+    prefetchPinHash();
+  }, [prefetchPinHash]);
 
   useEffect(() => {
     if (isOpen) {
+      if (!pinHashRef.current) {
+        prefetchPinHash();
+      }
       setPin("");
       setError("");
       setIsVerifying(false);
@@ -49,6 +73,26 @@ export function PrivacyPinModal({ isOpen, onClose, onSuccess }: PrivacyPinModalP
     const candidate = (pinToVerify !== undefined ? pinToVerify : pin).trim();
     if (!candidate || isVerifying) return;
 
+    // Fast path: verify locally against prefetched salted SHA-256 hash (< 5ms)
+    if (pinHashRef.current && typeof crypto !== "undefined" && crypto.subtle) {
+      try {
+        const candidateHash = await hashFinancialsPin(candidate);
+        if (candidateHash === pinHashRef.current) {
+          setError("");
+          setPin("");
+          onSuccess();
+          onClose();
+          return;
+        }
+        setError("Incorrect PIN. Please try again.");
+        setPin("");
+        inputRef.current?.focus();
+        return;
+      } catch {
+        // Fall through to server verification if Web Crypto fails
+      }
+    }
+
     setIsVerifying(true);
     setError("");
 
@@ -61,6 +105,13 @@ export function PrivacyPinModal({ isOpen, onClose, onSuccess }: PrivacyPinModalP
 
       const data = await res.json();
       if (res.ok && data.valid) {
+        if (typeof crypto !== "undefined" && crypto.subtle) {
+          hashFinancialsPin(candidate)
+            .then((h) => {
+              pinHashRef.current = h;
+            })
+            .catch(() => {});
+        }
         setError("");
         setPin("");
         onSuccess();
@@ -124,6 +175,13 @@ export function PrivacyPinModal({ isOpen, onClose, onSuccess }: PrivacyPinModalP
 
       const data = await res.json();
       if (res.ok && data.success) {
+        if (typeof crypto !== "undefined" && crypto.subtle) {
+          hashFinancialsPin(newPinInput.trim())
+            .then((h) => {
+              pinHashRef.current = h;
+            })
+            .catch(() => {});
+        }
         setChangeSuccess(true);
         setError("");
         setTimeout(() => {

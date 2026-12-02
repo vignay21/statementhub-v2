@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/client";
+import { hashFinancialsPin, isValidSessionToken } from "@/lib/auth";
 
 const PIN_META_KEY = "__meta_financials_pin";
 const DEFAULT_PIN = "1234";
+const PIN_CACHE_TTL_MS = 60 * 1000;
+
+let cachedPin: { value: string; expiresAt: number } | null = null;
 
 async function getEffectivePin(client: any): Promise<string> {
+  if (cachedPin && Date.now() < cachedPin.expiresAt) {
+    return cachedPin.value;
+  }
+
+  let resolved = DEFAULT_PIN;
   try {
     const { data, error } = await client
       .from("party_mappings")
@@ -13,12 +22,39 @@ async function getEffectivePin(client: any): Promise<string> {
       .maybeSingle();
 
     if (!error && data?.party_name && data.party_name.trim()) {
-      return data.party_name.trim();
+      resolved = data.party_name.trim();
     }
   } catch (err) {
     console.warn("Error reading PIN from DB, using fallback:", err);
   }
-  return DEFAULT_PIN;
+
+  cachedPin = { value: resolved, expiresAt: Date.now() + PIN_CACHE_TTL_MS };
+  return resolved;
+}
+
+// GET: Return salted SHA-256 hash of effective PIN for instant client-side verification
+export async function GET(req: NextRequest) {
+  try {
+    const session = req.cookies.get("statementhub_session")?.value;
+    if (!(await isValidSessionToken(session))) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const client = getSupabaseServerClient();
+    const effectivePin = client ? await getEffectivePin(client) : DEFAULT_PIN;
+    const pinHash = await hashFinancialsPin(effectivePin);
+
+    return NextResponse.json(
+      { success: true, hash: pinHash },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    console.error("PIN hash prefetch error:", err);
+    return NextResponse.json(
+      { success: false, error: "Failed to load PIN verification metadata" },
+      { status: 500 }
+    );
+  }
 }
 
 // POST: Verify entered PIN against database
@@ -113,6 +149,9 @@ export async function PUT(req: NextRequest) {
         { status: 500 }
       );
     }
+
+    // Invalidate server cache immediately after PIN change
+    cachedPin = { value: newPin, expiresAt: Date.now() + PIN_CACHE_TTL_MS };
 
     return NextResponse.json({ success: true, message: "PIN updated successfully" });
   } catch (err) {
