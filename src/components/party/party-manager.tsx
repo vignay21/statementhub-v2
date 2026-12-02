@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { Users, Plus, Search, Sparkles } from "lucide-react";
+import { Users, Plus, Search, Trash2, Loader2 } from "lucide-react";
 import { Card } from "../ui/card";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
@@ -10,6 +10,7 @@ interface PartyManagerProps {
   storedParties: string[];
   partyCounts: Record<string, number>;
   onAddParty: (name: string) => Promise<void>;
+  onDeleteParty?: (name: string) => Promise<void>;
   onResetDirectory?: () => Promise<void>;
 }
 
@@ -17,12 +18,14 @@ export function PartyManager({
   storedParties,
   partyCounts,
   onAddParty,
+  onDeleteParty,
   onResetDirectory,
 }: PartyManagerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [newPartyInput, setNewPartyInput] = useState("");
   const [searchFilter, setSearchFilter] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingParty, setDeletingParty] = useState<string | null>(null);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,12 +127,13 @@ export function PartyManager({
                 <tr>
                   <th className="py-2 px-3">Party Name</th>
                   <th className="py-2 px-3 text-right">Transactions Assigned</th>
+                  {onDeleteParty && <th className="py-2 px-3 text-right w-14">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 font-mono">
                 {filteredParties.length === 0 ? (
                   <tr>
-                    <td colSpan={2} className="py-4 px-3 text-center text-slate-500 italic">
+                    <td colSpan={onDeleteParty ? 3 : 2} className="py-4 px-3 text-center text-slate-500 italic">
                       {storedParties.length === 0
                         ? "No registered party names yet. Type a name above to add, or upload statements with detected narrations."
                         : "No parties match your search filter."}
@@ -142,6 +146,31 @@ export function PartyManager({
                       <td className="py-2 px-3 text-right text-slate-400">
                         {partyCounts[p] || 0}
                       </td>
+                      {onDeleteParty && (
+                        <td className="py-2 px-3 text-right">
+                          <button
+                            type="button"
+                            disabled={deletingParty === p}
+                            onClick={async () => {
+                              setDeletingParty(p);
+                              try {
+                                await onDeleteParty(p);
+                              } finally {
+                                setDeletingParty(null);
+                              }
+                            }}
+                            className="p-1 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors disabled:opacity-50"
+                            title={`Delete ${p} from directory`}
+                            aria-label={`Delete ${p}`}
+                          >
+                            {deletingParty === p ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}

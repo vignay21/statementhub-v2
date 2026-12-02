@@ -94,3 +94,61 @@ export async function savePartyMappingInDB(
   }
   return true;
 }
+
+const HIDDEN_PARTIES_META_KEY = "__meta_hidden_parties";
+
+export async function fetchHiddenPartiesFromDB(
+  client: SupabaseClient<Database> | SupabaseClient
+): Promise<Set<string>> {
+  const { data, error } = await (client as any)
+    .from("party_mappings")
+    .select("party_name")
+    .eq("match_key", HIDDEN_PARTIES_META_KEY)
+    .maybeSingle();
+
+  if (error || !data?.party_name) return new Set();
+  try {
+    const parsed = JSON.parse(data.party_name);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.map((x) => String(x).trim().toUpperCase()).filter(Boolean));
+    }
+  } catch {
+    // Ignore malformed JSON
+  }
+  return new Set();
+}
+
+export async function deletePartyNameFromDB(
+  client: SupabaseClient<Database> | SupabaseClient,
+  name: string,
+  isDefaultParty: boolean = false
+): Promise<boolean> {
+  const cleanName = name.trim();
+  if (!cleanName) return false;
+
+  const matchKey = sanitizePartyKey(cleanName);
+  const { error: delByNameErr } = await (client as any)
+    .from("party_mappings")
+    .delete()
+    .eq("party_name", cleanName)
+    .not("match_key", "like", "__meta_%");
+
+  if (matchKey && !matchKey.startsWith("__meta_")) {
+    await (client as any)
+      .from("party_mappings")
+      .delete()
+      .eq("match_key", matchKey);
+  }
+
+  if (isDefaultParty) {
+    const hidden = await fetchHiddenPartiesFromDB(client);
+    hidden.add(cleanName.toUpperCase());
+    await (client as any).from("party_mappings").upsert({
+      match_key: HIDDEN_PARTIES_META_KEY,
+      party_name: JSON.stringify(Array.from(hidden)),
+      updated_at: new Date().toISOString(),
+    });
+  }
+
+  return !delByNameErr;
+}

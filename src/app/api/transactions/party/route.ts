@@ -9,6 +9,8 @@ import {
   savePartyMappingInDB,
   fetchPartyNamesFromDB,
   fetchPartyMappingsFromDB,
+  fetchHiddenPartiesFromDB,
+  deletePartyNameFromDB,
   resetPartyNamesInDB,
 } from "@/lib/supabase/party-mappings";
 import { DEFAULT_STORED_PARTY_NAMES } from "@/lib/constants/default-parties";
@@ -23,9 +25,10 @@ export async function GET() {
       return NextResponse.json({ parties: DEFAULT_STORED_PARTY_NAMES });
     }
 
-    const [parties, rawMappings] = await Promise.all([
+    const [parties, rawMappings, hiddenParties] = await Promise.all([
       fetchPartyNamesFromDB(client),
       fetchPartyMappingsFromDB(client),
+      fetchHiddenPartiesFromDB(client),
     ]);
 
     const mappings: Record<string, string> = {};
@@ -42,8 +45,11 @@ export async function GET() {
       return NextResponse.json({ parties: DEFAULT_STORED_PARTY_NAMES, mappings });
     }
 
-    // Merge baseline 158 with any valid party names
-    const merged = Array.from(new Set([...DEFAULT_STORED_PARTY_NAMES, ...parties])).sort((a, b) =>
+    // Merge baseline 158 (excluding hidden/deleted ones) with any valid party names
+    const visibleDefaults = DEFAULT_STORED_PARTY_NAMES.filter(
+      (p) => !hiddenParties.has(p.trim().toUpperCase())
+    );
+    const merged = Array.from(new Set([...visibleDefaults, ...parties])).sort((a, b) =>
       a.localeCompare(b)
     );
 
@@ -54,11 +60,33 @@ export async function GET() {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
   try {
     const client = getSupabaseServerClient();
     if (!client) {
       return NextResponse.json({ error: "Supabase not configured" }, { status: 500 });
+    }
+
+    const partyNameParam = req.nextUrl.searchParams.get("name")?.trim();
+    let partyNameBody = "";
+    if (!partyNameParam) {
+      try {
+        const body = await req.json();
+        if (typeof body?.party_name === "string") {
+          partyNameBody = body.party_name.trim();
+        }
+      } catch {
+        // No JSON body provided -> full directory reset
+      }
+    }
+
+    const targetParty = partyNameParam || partyNameBody;
+    if (targetParty) {
+      const isDefault = DEFAULT_STORED_PARTY_NAMES.some(
+        (p) => p.trim().toUpperCase() === targetParty.toUpperCase()
+      );
+      const ok = await deletePartyNameFromDB(client, targetParty, isDefault);
+      return NextResponse.json({ success: ok, deleted: targetParty });
     }
 
     await resetPartyNamesInDB(client, DEFAULT_STORED_PARTY_NAMES);

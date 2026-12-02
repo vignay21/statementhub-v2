@@ -1052,6 +1052,27 @@ export default function Home() {
                 console.warn("Failed to persist party to backend:", err);
               }
             }}
+            onDeleteParty={async (name) => {
+              const clean = name.trim();
+              if (!clean) return;
+              // Optimistic UI removal
+              setStoredParties((prev) => {
+                const next = prev.filter((p) => p !== clean);
+                try {
+                  localStorage.setItem("stored_parties_v2", JSON.stringify(next));
+                } catch (err) {
+                  console.warn("Failed to update localStorage after party deletion:", err);
+                }
+                return next;
+              });
+              try {
+                await fetch(`/api/transactions/party?name=${encodeURIComponent(clean)}`, {
+                  method: "DELETE",
+                });
+              } catch (err) {
+                console.warn("Failed to delete party from backend:", err);
+              }
+            }}
             onResetDirectory={async () => {
               try {
                 localStorage.removeItem("stored_parties_directory");
