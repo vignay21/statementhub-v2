@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     const newItem: InvestmentItem = {
       id: body.id || `inv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       category: body.category || "FD",
-      holder: body.holder || "Self",
+      holder: body.holder || "JHANSI",
       institution: String(body.institution).trim(),
       amount,
       interest_rate: Number(body.interest_rate) || 0,

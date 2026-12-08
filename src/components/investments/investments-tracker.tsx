@@ -36,7 +36,7 @@ const CATEGORIES: InvestmentCategory[] = [
   "Other",
 ];
 
-const HOLDERS: InvestmentHolder[] = ["Self", "Son 1", "Son 2"];
+const HOLDERS: InvestmentHolder[] = ["JHANSI", "VIGNAY", "PRAGNAY", "RAJENDER"];
 
 function formatDisplayDate(isoDate: string): string {
   if (!isoDate) return "-";
@@ -56,7 +56,7 @@ function daysUntil(isoDate: string): number | null {
 
 const EMPTY_FORM: Omit<InvestmentItem, "id" | "updated_at"> = {
   category: "FD",
-  holder: "Self",
+  holder: "JHANSI",
   institution: "",
   amount: 0,
   interest_rate: 7.0,
@@ -193,8 +193,18 @@ export function InvestmentsTracker() {
     let estAnnualInterest = 0;
     let maturingSoonAmount = 0;
     let maturingSoonCount = 0;
-    const byHolder: Record<InvestmentHolder, number> = { Self: 0, "Son 1": 0, "Son 2": 0 };
-    const interestByHolder: Record<InvestmentHolder, number> = { Self: 0, "Son 1": 0, "Son 2": 0 };
+    const byHolder: Record<InvestmentHolder, number> = {
+      JHANSI: 0,
+      VIGNAY: 0,
+      PRAGNAY: 0,
+      RAJENDER: 0,
+    };
+    const interestByHolder: Record<InvestmentHolder, number> = {
+      JHANSI: 0,
+      VIGNAY: 0,
+      PRAGNAY: 0,
+      RAJENDER: 0,
+    };
 
     for (const item of filteredItems) {
       total += item.amount || 0;
@@ -263,18 +273,14 @@ export function InvestmentsTracker() {
             <Users className="h-4 w-4 text-indigo-400" />
           </div>
           <div className="text-xs font-mono space-y-0.5 pt-0.5">
-            <div className="flex justify-between">
-              <span className="text-slate-400">Self:</span>
-              <span className="text-slate-100 font-semibold">{formatINR(summary.byHolder.Self, "₹ ")}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Son 1:</span>
-              <span className="text-slate-100 font-semibold">{formatINR(summary.byHolder["Son 1"], "₹ ")}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-400">Son 2:</span>
-              <span className="text-slate-100 font-semibold">{formatINR(summary.byHolder["Son 2"], "₹ ")}</span>
-            </div>
+            {HOLDERS.map((h) => (
+              <div key={h} className="flex justify-between">
+                <span className="text-slate-400">{h}:</span>
+                <span className="text-slate-100 font-semibold">
+                  {formatINR(summary.byHolder[h], "₹ ")}
+                </span>
+              </div>
+            ))}
           </div>
         </Card>
 
@@ -287,8 +293,13 @@ export function InvestmentsTracker() {
             {formatINR(summary.estAnnualInterest, "₹ ")}
           </p>
           <p className="text-[11px] text-slate-500">
-            Self: {formatINR(summary.interestByHolder.Self, "₹ ")} | Sons:{" "}
-            {formatINR(summary.interestByHolder["Son 1"] + summary.interestByHolder["Son 2"], "₹ ")}
+            JHANSI: {formatINR(summary.interestByHolder.JHANSI, "₹ ")} | Others:{" "}
+            {formatINR(
+              summary.interestByHolder.VIGNAY +
+                summary.interestByHolder.PRAGNAY +
+                summary.interestByHolder.RAJENDER,
+              "₹ "
+            )}
           </p>
         </Card>
 
@@ -560,7 +571,7 @@ export function InvestmentsTracker() {
                         <Badge
                           variant="outline"
                           className={`text-[10px] py-0 px-1.5 ${
-                            item.holder === "Self"
+                            item.holder === "JHANSI"
                               ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
                               : "border-sky-500/30 bg-sky-500/10 text-sky-300"
                           }`}

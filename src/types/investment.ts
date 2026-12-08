@@ -7,7 +7,7 @@ export type InvestmentCategory =
   | "PPF"
   | "Other";
 
-export type InvestmentHolder = "Self" | "Son 1" | "Son 2";
+export type InvestmentHolder = "JHANSI" | "VIGNAY" | "PRAGNAY" | "RAJENDER";
 
 export interface InvestmentItem {
   id: string;
