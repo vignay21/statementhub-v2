@@ -15,6 +15,7 @@ import { getGeminiClient } from "@/lib/ai/gemini-client";
 import { extractPartyMatchKey } from "@/lib/business/party-match-key";
 import { resolvePartyName } from "@/lib/business/party-resolver";
 import { detectRejectedCheques } from "@/lib/business/cheque-reject-detector";
+import { detectHomeLoanEmis } from "@/lib/business/emi-detector";
 import {
   formatBackupFilename,
   extractBackupTimestamp,
@@ -621,6 +622,50 @@ async function runAll() {
       },
     ];
     assert.deepEqual(detectRejectedCheques(sample), [true, false, true]);
+  });
+
+  // 11. Home Loan EMI Detector
+  console.log("\n--- 11. Home Loan EMI Detector ---");
+  test("detectHomeLoanEmis identifies Kotak & Canara Home Loan EMI debits only", () => {
+    const sample: Transaction[] = [
+      {
+        fingerprint: "emi-kotak",
+        bank: "HDFC Bank",
+        date: "01-12-2026",
+        description: "NEFT DR-KKBK0007679-KOMAKULA RAJENDER-HOMELOANEMI",
+        party_name: "HOME LOAN EMI",
+        amount: 111000,
+        type: "Debit",
+        utr: "HDFCH01438425164",
+        party_match_key: "KOMAKULA RAJENDER",
+        source_file: "hdfc.csv",
+      },
+      {
+        fingerprint: "emi-canara",
+        bank: "Canara Bank",
+        date: "13-11-2026",
+        description: "160003276880 -RAJENDER KOMAKULA Drawdown From CASA.",
+        party_name: "HNK HOME LOAN EMI",
+        amount: 38229,
+        type: "Debit",
+        utr: "",
+        party_match_key: "",
+        source_file: "canara.csv",
+      },
+      {
+        fingerprint: "supplier-1",
+        bank: "Canara Bank",
+        date: "01-12-2026",
+        description: "MB NEFT Dr BLUE CROSS LABORATORIES",
+        party_name: "BLUE CROSS",
+        amount: 361919,
+        type: "Debit",
+        utr: "CNRBH00179419877",
+        party_match_key: "BLUE CROSS",
+        source_file: "canara.csv",
+      },
+    ];
+    assert.deepEqual(detectHomeLoanEmis(sample), [true, true, false]);
   });
 
   console.log("\n=======================================================");

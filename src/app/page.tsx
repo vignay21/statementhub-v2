@@ -9,6 +9,7 @@ import { detectContraTransfers } from "@/lib/business/contra-detector";
 import { detectFixedDeposits } from "@/lib/business/fd-detector";
 import { detectInsuranceClaims } from "@/lib/business/insurance-detector";
 import { detectRejectedCheques } from "@/lib/business/cheque-reject-detector";
+import { detectHomeLoanEmis } from "@/lib/business/emi-detector";
 import { parseDateToTime } from "@/lib/formatters/date";
 import { getLocalGeminiUsage } from "@/lib/ai/usage-tracker";
 import { StorageStats } from "@/lib/supabase/storage-stats";
@@ -68,6 +69,7 @@ export default function Home() {
   const [excludeContra, setExcludeContra] = useState(true);
   const [excludeFD, setExcludeFD] = useState(true);
   const [excludeInsurance, setExcludeInsurance] = useState(true);
+  const [excludeEMI, setExcludeEMI] = useState(true);
 
   // Initial data loading from API
   // E5 fix: Support AbortSignal to avoid setting state on unmounted component
@@ -215,6 +217,7 @@ export default function Home() {
     const fdFlags = detectFixedDeposits(transactions);
     const insuranceFlags = detectInsuranceClaims(transactions);
     const rejectedChequeFlags = detectRejectedCheques(transactions);
+    const emiFlags = detectHomeLoanEmis(transactions);
 
     // Compute duplicate UTRs
     const utrCounts: Record<string, number> = {};
@@ -233,6 +236,7 @@ export default function Home() {
         is_fd_investment: fdFlags[i],
         is_insurance_claim: insuranceFlags[i],
         is_rejected_cheque: rejectedChequeFlags[i],
+        is_home_loan_emi: emiFlags[i],
         is_duplicate_utr: Boolean(u.length > 3 && utrCounts[u] > 1),
       };
     });
@@ -572,6 +576,7 @@ export default function Home() {
     let fdInvested = 0;
     let fdRedeemed = 0;
     let insuranceTotal = 0;
+    let emiTotal = 0;
 
     periodFilteredTransactions.forEach((t) => {
       if (t.is_self_transfer) {
@@ -586,6 +591,10 @@ export default function Home() {
       if (t.is_insurance_claim) {
         insuranceTotal += t.amount;
         if (excludeInsurance) return;
+      }
+      if (t.is_home_loan_emi) {
+        emiTotal += t.amount;
+        if (excludeEMI) return;
       }
 
       if (t.type === "Credit") inflow += t.amount;
@@ -606,9 +615,10 @@ export default function Home() {
       fdRedeemed,
       netFD: fdInvested - fdRedeemed,
       insuranceTotal,
+      emiTotal,
       transactionCount: periodFilteredTransactions.length,
     };
-  }, [periodFilteredTransactions, excludeContra, excludeFD, excludeInsurance]);
+  }, [periodFilteredTransactions, excludeContra, excludeFD, excludeInsurance, excludeEMI]);
 
   // Detailed Filter & Sort for Transactions Table
   const filteredTransactions = useMemo(() => {
@@ -702,7 +712,8 @@ export default function Home() {
       const skipThisForProfit =
         (excludeContra && t.is_self_transfer) ||
         (excludeFD && t.is_fd_investment) ||
-        (excludeInsurance && t.is_insurance_claim);
+        (excludeInsurance && t.is_insurance_claim) ||
+        (excludeEMI && t.is_home_loan_emi);
 
       if (!skipThisForProfit) {
         if (t.type === "Credit") item.inflow += t.amount;
@@ -721,7 +732,7 @@ export default function Home() {
       const [mB, yB] = b.month.split("-").map(Number);
       return yA !== yB ? yA - yB : mA - mB;
     });
-  }, [periodFilteredTransactions, excludeContra, excludeFD, excludeInsurance]);
+  }, [periodFilteredTransactions, excludeContra, excludeFD, excludeInsurance, excludeEMI]);
 
   // Active period display label
   const getPeriodLabel = () => {
@@ -922,6 +933,8 @@ export default function Home() {
               onExcludeFDChange={setExcludeFD}
               excludeInsurance={excludeInsurance}
               onExcludeInsuranceChange={setExcludeInsurance}
+              excludeEMI={excludeEMI}
+              onExcludeEMIChange={setExcludeEMI}
               activePeriodLabel={getPeriodLabel()}
               matchingCount={quickFinancials.transactionCount}
             />
@@ -937,6 +950,7 @@ export default function Home() {
                 excludedFDInvestedTotal={quickFinancials.fdInvested}
                 excludedFDRedeemedTotal={quickFinancials.fdRedeemed}
                 excludedInsuranceTotal={quickFinancials.insuranceTotal}
+                excludedEMITotal={quickFinancials.emiTotal}
                 periodLabel={getPeriodLabel()}
                 transactionCount={quickFinancials.transactionCount}
               />
@@ -998,6 +1012,8 @@ export default function Home() {
               onExcludeFDChange={setExcludeFD}
               excludeInsurance={excludeInsurance}
               onExcludeInsuranceChange={setExcludeInsurance}
+              excludeEMI={excludeEMI}
+              onExcludeEMIChange={setExcludeEMI}
               hideSort={true}
               activePeriodLabel={getPeriodLabel()}
               matchingCount={quickFinancials.transactionCount}

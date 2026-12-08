@@ -175,6 +175,7 @@ export function TransactionTable({
       "Fixed Deposit": t.is_fd_investment ? "Yes" : "No",
       "Insurance Claim": t.is_insurance_claim ? "Yes" : "No",
       "Rejected Cheque": t.is_rejected_cheque ? "Yes" : "No",
+      "Home Loan EMI": t.is_home_loan_emi ? "Yes" : "No",
       "Party Match Key": t.party_match_key,
       "Source File": t.source_file,
     }));
@@ -376,6 +377,11 @@ export function TransactionTable({
                         {t.is_insurance_claim && (
                           <Badge className="text-[10px] py-0 px-1.5 bg-amber-500/15 text-amber-300 border border-amber-500/30">
                             Insurance
+                          </Badge>
+                        )}
+                        {t.is_home_loan_emi && (
+                          <Badge className="text-[10px] py-0 px-1.5 bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                            EMI
                           </Badge>
                         )}
                       </td>

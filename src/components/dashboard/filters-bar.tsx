@@ -25,6 +25,8 @@ interface FiltersBarProps {
   onExcludeFDChange: (val: boolean) => void;
   excludeInsurance?: boolean;
   onExcludeInsuranceChange?: (val: boolean) => void;
+  excludeEMI?: boolean;
+  onExcludeEMIChange?: (val: boolean) => void;
   availableMonths?: MonthOption[];
   selectedMonth?: string;
   onSelectedMonthChange?: (m: string) => void;
@@ -48,6 +50,8 @@ export function FiltersBar({
   onExcludeFDChange,
   excludeInsurance = true,
   onExcludeInsuranceChange,
+  excludeEMI = true,
+  onExcludeEMIChange,
   availableMonths = [],
   selectedMonth,
   onSelectedMonthChange,
@@ -179,6 +183,18 @@ export function FiltersBar({
               className="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0 cursor-pointer"
             />
             <span className="text-slate-300">Exclude Insurance Claims</span>
+          </label>
+        )}
+
+        {onExcludeEMIChange && (
+          <label className="flex items-center gap-1.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={excludeEMI}
+              onChange={(e) => onExcludeEMIChange(e.target.checked)}
+              className="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0 cursor-pointer"
+            />
+            <span className="text-slate-300">Exclude Home Loan EMIs</span>
           </label>
         )}
       </div>

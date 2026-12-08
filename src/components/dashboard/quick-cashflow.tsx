@@ -14,6 +14,7 @@ interface QuickCashflowProps {
   excludedFDInvestedTotal?: number;
   excludedFDRedeemedTotal?: number;
   excludedInsuranceTotal?: number;
+  excludedEMITotal?: number;
   periodLabel?: string;
   transactionCount?: number;
 }
@@ -27,6 +28,7 @@ export function QuickCashflow({
   excludedFDInvestedTotal = 0,
   excludedFDRedeemedTotal = 0,
   excludedInsuranceTotal = 0,
+  excludedEMITotal = 0,
   periodLabel,
   transactionCount,
 }: QuickCashflowProps) {
@@ -88,6 +90,11 @@ export function QuickCashflow({
         {(excludedFDInvestedTotal > 0 || excludedFDTotal > 0) && (
           <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
             <Info className="h-3 w-3 shrink-0" /> Excluded {formatINR(excludedFDInvestedTotal > 0 ? excludedFDInvestedTotal : excludedFDTotal)} FD investments
+          </p>
+        )}
+        {excludedEMITotal > 0 && (
+          <p className="text-[11px] text-purple-400/80 mt-1 flex items-center gap-1">
+            <Info className="h-3 w-3 shrink-0" /> Excluded {formatINR(excludedEMITotal)} Home Loan EMIs
           </p>
         )}
       </Card>

@@ -17,6 +17,7 @@ export interface Transaction {
   is_fd_investment?: boolean;
   is_insurance_claim?: boolean;
   is_rejected_cheque?: boolean;
+  is_home_loan_emi?: boolean;
   is_duplicate_utr?: boolean;
 }
 
