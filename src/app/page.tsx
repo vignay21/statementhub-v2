@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { Search, TrendingUp, UploadCloud, Database, HardDrive, ShieldCheck, Sparkles, Layers } from "lucide-react";
+import { Search, TrendingUp, UploadCloud, Database, HardDrive, ShieldCheck, Sparkles, Layers, PiggyBank } from "lucide-react";
 import { Transaction } from "@/types/transaction";
 import { ImportedStatement } from "@/types/statement";
 import { SearchMode, PeriodFilter, SortOrder } from "@/types/search";
@@ -32,10 +32,11 @@ import { AIPartyAssistant } from "@/components/ai/party-assistant";
 import { CapacityTracker } from "@/components/storage/capacity-tracker";
 import { BackupRestore } from "@/components/storage/backup-restore";
 import { PartyManager } from "@/components/party/party-manager";
+import { InvestmentsTracker } from "@/components/investments/investments-tracker";
 import { DEFAULT_STORED_PARTY_NAMES } from "@/lib/constants/default-parties";
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<"search" | "cashflow">("search");
+  const [activeTab, setActiveTab] = useState<"search" | "cashflow" | "investments">("search");
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [storedParties, setStoredParties] = useState<string[]>(DEFAULT_STORED_PARTY_NAMES);
   const [partyMappings, setPartyMappings] = useState<Record<string, string>>({});
@@ -804,7 +805,7 @@ export default function Home() {
   const handleTogglePrivacy = () => {
     if (isFinancialsUnlocked) {
       setIsFinancialsUnlocked(false);
-      if (activeTab === "cashflow") {
+      if (activeTab === "cashflow" || activeTab === "investments") {
         setActiveTab("search");
       }
     } else {
@@ -871,17 +872,31 @@ export default function Home() {
           </button>
 
           {isFinancialsUnlocked && (
-            <button
-              onClick={() => setActiveTab("cashflow")}
-              className={`py-2.5 px-4 text-xs font-semibold flex items-center gap-2 border-b-2 transition-all ${
-                activeTab === "cashflow"
-                  ? "border-indigo-500 text-indigo-400"
-                  : "border-transparent text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <TrendingUp className="h-4 w-4" />
-              <span>Monthly Profit & Cash Flow</span>
-            </button>
+            <>
+              <button
+                onClick={() => setActiveTab("cashflow")}
+                className={`py-2.5 px-4 text-xs font-semibold flex items-center gap-2 border-b-2 transition-all ${
+                  activeTab === "cashflow"
+                    ? "border-indigo-500 text-indigo-400"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <TrendingUp className="h-4 w-4" />
+                <span>Monthly Profit & Cash Flow</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("investments")}
+                className={`py-2.5 px-4 text-xs font-semibold flex items-center gap-2 border-b-2 transition-all ${
+                  activeTab === "investments"
+                    ? "border-emerald-500 text-emerald-400"
+                    : "border-transparent text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <PiggyBank className="h-4 w-4" />
+                <span>Investments & FDs</span>
+              </button>
+            </>
           )}
         </div>
 
@@ -1009,6 +1024,11 @@ export default function Home() {
             {/* Month-by-month Table + 3-Sheet Excel Export */}
             <MonthlyTable data={monthlyData} allTransactions={periodFilteredTransactions} />
           </div>
+        )}
+
+        {/* Tab 3: Investments & FDs Tracker (PIN Protected) */}
+        {activeTab === "investments" && isFinancialsUnlocked && (
+          <InvestmentsTracker />
         )}
 
         {/* Bottom Expanders: Capacity, Backup/Restore, Party Directory */}

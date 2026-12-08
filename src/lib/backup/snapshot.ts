@@ -2,6 +2,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { Database } from "@/lib/supabase/types";
 import { fetchTransactionsFromDB } from "@/lib/supabase/transactions";
 import { fetchPartyNamesFromDB, fetchPartyMappingsFromDB } from "@/lib/supabase/party-mappings";
+import { fetchInvestmentsFromDB } from "@/lib/supabase/investments";
 
 export const BACKUPS_BUCKET = "backups";
 export const DEFAULT_RETENTION_DAYS = 14;
@@ -64,10 +65,11 @@ export function sortBackupFilesNewestFirst<
 export async function buildFullBackupSnapshot(
   client: SupabaseClient<Database> | SupabaseClient
 ) {
-  const [transactions, partyNames, partyMappings] = await Promise.all([
+  const [transactions, partyNames, partyMappings, investments] = await Promise.all([
     fetchTransactionsFromDB(client),
     fetchPartyNamesFromDB(client),
     fetchPartyMappingsFromDB(client),
+    fetchInvestmentsFromDB(client),
   ]);
 
   const formattedTransactions = transactions.map((t) => ({
@@ -89,10 +91,12 @@ export async function buildFullBackupSnapshot(
       transactions: transactions.length,
       stored_parties: partyNames.length,
       party_mappings: partyMappings.length,
+      investments: investments.length,
     },
     total_stored_party_names: partyNames.length,
     stored_party_names: partyNames,
     party_mappings: partyMappings,
+    investments,
     transactions: formattedTransactions,
   };
 }
