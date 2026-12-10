@@ -1042,9 +1042,11 @@ export default function Home() {
           </div>
         )}
 
-        {/* Tab 3: Investments & FDs Tracker (PIN Protected) */}
-        {activeTab === "investments" && isFinancialsUnlocked && (
-          <InvestmentsTracker />
+        {/* Tab 3: Investments & FDs Tracker (PIN Protected, kept mounted while unlocked for instant tab switching) */}
+        {isFinancialsUnlocked && (
+          <div className={activeTab === "investments" ? "block" : "hidden"}>
+            <InvestmentsTracker />
+          </div>
         )}
 
         {/* Bottom Expanders: Capacity, Backup/Restore, Party Directory */}
