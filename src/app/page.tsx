@@ -1117,7 +1117,12 @@ export default function Home() {
       <PrivacyPinModal
         isOpen={showPinModal}
         onClose={() => setShowPinModal(false)}
-        onSuccess={() => setIsFinancialsUnlocked(true)}
+        onSuccess={() => {
+          setIsFinancialsUnlocked(true);
+          requestAnimationFrame(() => {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          });
+        }}
       />
 
       <Footer />
