@@ -25,6 +25,7 @@ import {
   InvestmentHolder,
   InvestmentItem,
 } from "@/types/investment";
+import { LoansTracker } from "./loans-tracker";
 
 const CATEGORIES: InvestmentCategory[] = [
   "FD",
@@ -638,6 +639,9 @@ export function InvestmentsTracker() {
           </table>
         </div>
       </div>
+
+      {/* Loans, EMIs & Net Worth Section */}
+      <LoansTracker totalInvestments={summary.total} />
     </div>
   );
 }

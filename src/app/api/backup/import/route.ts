@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/client";
 import { syncTransactionsWithDB } from "@/lib/supabase/transactions";
 import { saveInvestmentsInDB } from "@/lib/supabase/investments";
+import { saveLoansInDB } from "@/lib/supabase/loans";
 import { computeFingerprint } from "@/lib/business/fingerprint";
 import { normalizeDate } from "@/lib/formatters/date";
 import { parseAmount } from "@/lib/parsers/amount-parser";
@@ -236,11 +237,17 @@ export async function POST(req: NextRequest) {
     // 4. Restore transactions with deduplication
     const result = await syncTransactionsWithDB(client, sanitizedTransactions);
 
-    // 5. Restore investments & FDs if present in backup
+    // 5. Restore investments & loans if present in backup
     let restoredInvestments = 0;
     if (Array.isArray(backup.investments) && backup.investments.length > 0) {
       await saveInvestmentsInDB(client, backup.investments);
       restoredInvestments = backup.investments.length;
+    }
+
+    let restoredLoans = 0;
+    if (Array.isArray(backup.loans) && backup.loans.length > 0) {
+      await saveLoansInDB(client, backup.loans);
+      restoredLoans = backup.loans.length;
     }
 
     return NextResponse.json({
@@ -248,6 +255,7 @@ export async function POST(req: NextRequest) {
       restoredParties: storedParties.length,
       restoredMappings: partyMappings.length,
       restoredInvestments,
+      restoredLoans,
       transactionsResult: result,
     });
   } catch (err: any) {
