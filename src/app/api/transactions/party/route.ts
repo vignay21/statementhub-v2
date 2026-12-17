@@ -133,19 +133,28 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const { fingerprint, match_key, party_name } = body;
 
-    if (!party_name) {
-      return NextResponse.json({ error: "party_name is required." }, { status: 400 });
+    if (typeof party_name !== "string") {
+      return NextResponse.json({ error: "party_name must be a string." }, { status: 400 });
     }
 
-    const cleanParty = String(party_name).trim();
+    const cleanParty = party_name.trim();
+
+    if (!cleanParty && !fingerprint && !match_key) {
+      return NextResponse.json(
+        { error: "fingerprint or match_key is required when clearing party_name." },
+        { status: 400 }
+      );
+    }
 
     // Parallelize writes to Supabase for minimum latency
     const tasks: Promise<any>[] = [];
 
-    if (match_key) {
-      tasks.push(savePartyMappingInDB(client, match_key, cleanParty));
-    } else {
-      tasks.push(savePartyNameInDB(client, cleanParty));
+    if (cleanParty) {
+      if (match_key) {
+        tasks.push(savePartyMappingInDB(client, match_key, cleanParty));
+      } else {
+        tasks.push(savePartyNameInDB(client, cleanParty));
+      }
     }
 
     if (fingerprint) {
