@@ -147,7 +147,7 @@ export function TransactionTable({
 
   const saveEditing = async (t: Transaction, overrideValue?: string) => {
     if (editingFingerprint) {
-      const finalParty = (overrideValue !== undefined ? overrideValue : partyInput).trim();
+      const finalParty = (overrideValue !== undefined ? overrideValue : partyInput).trim().toUpperCase();
       // Dismiss editing UI immediately so the user experiences instant response (0ms)
       setEditingFingerprint(null);
       setShowSuggestions(false);
@@ -285,7 +285,7 @@ export function TransactionTable({
                               type="text"
                               value={partyInput}
                               onChange={(e) => {
-                                setPartyInput(e.target.value);
+                                setPartyInput(e.target.value.toUpperCase());
                                 setShowSuggestions(true);
                                 setSuggestIndex(-1);
                                 updateDropdownPosition();

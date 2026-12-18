@@ -111,12 +111,13 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { party_name } = body;
 
-    if (!party_name || typeof party_name !== "string" || !party_name.trim()) {
+    const cleanParty = typeof party_name === "string" ? party_name.trim().toUpperCase() : "";
+    if (!cleanParty) {
       return NextResponse.json({ error: "party_name is required." }, { status: 400 });
     }
 
-    const ok = await savePartyNameInDB(client, party_name.trim());
-    return NextResponse.json({ success: ok, party_name: party_name.trim() });
+    const ok = await savePartyNameInDB(client, cleanParty);
+    return NextResponse.json({ success: ok, party_name: cleanParty });
   } catch (err: any) {
     console.error("API /transactions/party POST error:", err);
     return NextResponse.json({ error: err.message || "Failed to save party" }, { status: 500 });
@@ -137,7 +138,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "party_name must be a string." }, { status: 400 });
     }
 
-    const cleanParty = party_name.trim();
+    const cleanParty = party_name.trim().toUpperCase();
 
     if (!cleanParty && !fingerprint && !match_key) {
       return NextResponse.json(

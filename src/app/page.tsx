@@ -332,21 +332,21 @@ export default function Home() {
     matchKey: string,
     newParty: string
   ) => {
+    const normalizedParty = newParty.trim().toUpperCase();
     const previousTransactions = transactions;
 
     // Optimistic local update
     setAutoEditFingerprint(null);
     setTransactions((prev) =>
-      prev.map((t) => (t.fingerprint === fingerprint ? { ...t, party_name: newParty } : t))
+      prev.map((t) => (t.fingerprint === fingerprint ? { ...t, party_name: normalizedParty } : t))
     );
 
-    if (newParty && newParty.trim()) {
-      const clean = newParty.trim();
+    if (normalizedParty) {
       if (matchKey) {
-        setPartyMappings((prev) => ({ ...prev, [matchKey.toUpperCase()]: clean }));
+        setPartyMappings((prev) => ({ ...prev, [matchKey.toUpperCase()]: normalizedParty }));
       }
       setStoredParties((prev) => {
-        const next = Array.from(new Set([...prev, clean])).sort((a, b) => a.localeCompare(b));
+        const next = Array.from(new Set([...prev, normalizedParty])).sort((a, b) => a.localeCompare(b));
         try {
           localStorage.setItem("stored_parties_v2", JSON.stringify(next));
         } catch (e) {
@@ -360,7 +360,7 @@ export default function Home() {
       const res = await fetch("/api/transactions/party", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fingerprint, match_key: matchKey, party_name: newParty }),
+        body: JSON.stringify({ fingerprint, match_key: matchKey, party_name: normalizedParty }),
       });
 
       if (!res.ok) {
@@ -377,8 +377,12 @@ export default function Home() {
   const handleApplyAISuggestions = async (
     approved: { fingerprint: string; matchKey: string; partyName: string }[]
   ) => {
+    const normalizedApproved = approved.map((a) => ({
+      ...a,
+      partyName: a.partyName.trim().toUpperCase(),
+    }));
     const lookup = new Map<string, string>();
-    approved.forEach((a) => lookup.set(a.fingerprint, a.partyName));
+    normalizedApproved.forEach((a) => lookup.set(a.fingerprint, a.partyName));
 
     setTransactions((prev) =>
       prev.map((t) => {
@@ -389,8 +393,8 @@ export default function Home() {
       })
     );
 
-    const approvedNames = approved
-      .map((a) => a.partyName?.trim())
+    const approvedNames = normalizedApproved
+      .map((a) => a.partyName)
       .filter((n): n is string => Boolean(n));
     if (approvedNames.length > 0) {
       setStoredParties((prev) => {
@@ -410,7 +414,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          updates: approved.map((item) => ({
+          updates: normalizedApproved.map((item) => ({
             fingerprint: item.fingerprint,
             match_key: item.matchKey,
             party_name: item.partyName,

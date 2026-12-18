@@ -11,8 +11,13 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const updates: Array<{ fingerprint?: string; match_key?: string; party_name: string }> =
+    const rawUpdates: Array<{ fingerprint?: string; match_key?: string; party_name: string }> =
       Array.isArray(body) ? body : body?.updates || [];
+
+    const updates = rawUpdates.map((u) => ({
+      ...u,
+      party_name: typeof u.party_name === "string" ? u.party_name.trim().toUpperCase() : "",
+    }));
 
     if (!Array.isArray(updates) || updates.length === 0) {
       return NextResponse.json({ success: true, updatedCount: 0 });
