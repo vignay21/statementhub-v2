@@ -11,6 +11,7 @@ import {
   fetchPartyMappingsFromDB,
   fetchHiddenPartiesFromDB,
   deletePartyNameFromDB,
+  renamePartyInDB,
   resetPartyNamesInDB,
 } from "@/lib/supabase/party-mappings";
 import { DEFAULT_STORED_PARTY_NAMES } from "@/lib/constants/default-parties";
@@ -174,5 +175,38 @@ export async function PATCH(req: NextRequest) {
   } catch (err: any) {
     console.error("API /transactions/party error:", err);
     return NextResponse.json({ error: err.message || "Failed to update party" }, { status: 500 });
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const client = getSupabaseServerClient();
+    if (!client) {
+      return NextResponse.json({ error: "Supabase not configured." }, { status: 500 });
+    }
+
+    const body = await req.json();
+    const oldName = typeof body?.old_name === "string" ? body.old_name.trim() : "";
+    const newName = typeof body?.new_name === "string" ? body.new_name.trim().toUpperCase() : "";
+
+    if (!oldName || !newName) {
+      return NextResponse.json(
+        { error: "Both old_name and new_name are required." },
+        { status: 400 }
+      );
+    }
+
+    const result = await renamePartyInDB(client, oldName, newName);
+
+    return NextResponse.json({
+      success: true,
+      old_name: oldName,
+      new_name: newName,
+      updatedTransactionsCount: result.updatedTransactionsCount,
+      updatedMappingsCount: result.updatedMappingsCount,
+    });
+  } catch (err: any) {
+    console.error("API /transactions/party PUT error:", err);
+    return NextResponse.json({ error: err.message || "Failed to rename party" }, { status: 500 });
   }
 }

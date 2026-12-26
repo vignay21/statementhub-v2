@@ -1082,6 +1082,64 @@ export default function Home() {
                 console.warn("Failed to persist party to backend:", err);
               }
             }}
+            onEditParty={async (oldName, newName) => {
+              const cleanOld = oldName.trim();
+              const cleanNew = newName.trim().toUpperCase();
+              if (!cleanOld || !cleanNew || cleanOld.toUpperCase() === cleanNew) return;
+
+              const prevParties = storedParties;
+              const prevTransactions = transactions;
+              const prevMappings = partyMappings;
+
+              // Optimistic UI updates across directory, transactions, and auto-mappings
+              setStoredParties((prev) => {
+                const next = Array.from(
+                  new Set(prev.map((p) => (p.toUpperCase() === cleanOld.toUpperCase() ? cleanNew : p)))
+                ).sort((a, b) => a.localeCompare(b));
+                try {
+                  localStorage.setItem("stored_parties_v2", JSON.stringify(next));
+                } catch (err) {
+                  console.warn("Failed to update localStorage after party rename:", err);
+                }
+                return next;
+              });
+              setTransactions((prev) =>
+                prev.map((t) =>
+                  (t.party_name || "").trim().toUpperCase() === cleanOld.toUpperCase()
+                    ? { ...t, party_name: cleanNew }
+                    : t
+                )
+              );
+              setPartyMappings((prev) => {
+                const next: Record<string, string> = {};
+                for (const [k, v] of Object.entries(prev)) {
+                  next[k] = v.trim().toUpperCase() === cleanOld.toUpperCase() ? cleanNew : v;
+                }
+                return next;
+              });
+
+              try {
+                const res = await fetch("/api/transactions/party", {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ old_name: cleanOld, new_name: cleanNew }),
+                });
+                if (!res.ok) {
+                  throw new Error("Server rejected party rename");
+                }
+              } catch (err) {
+                console.error("Failed to rename party on server, rolling back:", err);
+                setStoredParties(prevParties);
+                setTransactions(prevTransactions);
+                setPartyMappings(prevMappings);
+                try {
+                  localStorage.setItem("stored_parties_v2", JSON.stringify(prevParties));
+                } catch {
+                  // Ignore localStorage rollback errors
+                }
+                alert("Failed to rename party name on the server. Changes reverted.");
+              }
+            }}
             onDeleteParty={async (name) => {
               const clean = name.trim();
               if (!clean) return;

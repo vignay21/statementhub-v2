@@ -152,3 +152,57 @@ export async function deletePartyNameFromDB(
 
   return !delByNameErr;
 }
+
+export async function renamePartyInDB(
+  client: SupabaseClient<Database> | SupabaseClient,
+  oldName: string,
+  newName: string
+): Promise<{ updatedTransactionsCount: number; updatedMappingsCount: number }> {
+  const cleanOld = oldName.trim();
+  const cleanNew = newName.trim().toUpperCase();
+  if (!cleanOld || !cleanNew) {
+    throw new Error("Both old_name and new_name are required.");
+  }
+
+  const now = new Date().toISOString();
+
+  // 1. Update all matching transactions (case-insensitive)
+  const { data: updatedTx, error: txErr } = await (client as any)
+    .from("transactions")
+    .update({ party_name: cleanNew })
+    .ilike("party_name", cleanOld)
+    .select("fingerprint");
+
+  if (txErr) {
+    console.error("Error renaming party in transactions:", txErr);
+    throw new Error(txErr.message || "Failed to rename party in transactions.");
+  }
+
+  // 2. Update all party_mappings pointing to oldName (excluding __meta_ keys)
+  const { data: updatedMaps, error: mapErr } = await (client as any)
+    .from("party_mappings")
+    .update({ party_name: cleanNew, updated_at: now })
+    .ilike("party_name", cleanOld)
+    .not("match_key", "like", "__meta_%")
+    .select("match_key");
+
+  if (mapErr) {
+    console.error("Error renaming party in party_mappings:", mapErr);
+    throw new Error(mapErr.message || "Failed to rename party in party_mappings.");
+  }
+
+  // 3. Ensure the new party name itself exists in the directory
+  const newMatchKey = sanitizePartyKey(cleanNew);
+  if (newMatchKey && !newMatchKey.startsWith("__meta_")) {
+    await (client as any).from("party_mappings").upsert({
+      match_key: newMatchKey,
+      party_name: cleanNew,
+      updated_at: now,
+    });
+  }
+
+  return {
+    updatedTransactionsCount: Array.isArray(updatedTx) ? updatedTx.length : 0,
+    updatedMappingsCount: Array.isArray(updatedMaps) ? updatedMaps.length : 0,
+  };
+}
