@@ -35,6 +35,12 @@ export function extractPartyMatchKey(description: string): string {
     }
   }
 
+  // 2b. Rejected / Bounced cheques (e.g., REJECT:637302:FUNDS INSUFFICIENT):
+  // Never extract generic "REJECT" as a shared auto-mapping key across different customers.
+  if (/^REJECT:/i.test(desc)) {
+    return "";
+  }
+
   // 3. IMPS: INET-IMPS-CR/PARTY/... or IMPS/PARTY/...
   if (desc.toUpperCase().includes("IMPS")) {
     const parts = desc.split(/[\/-]/).map((p) => p.trim()).filter(Boolean);
