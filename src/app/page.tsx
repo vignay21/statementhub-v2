@@ -379,6 +379,68 @@ export default function Home() {
     }
   };
 
+  // Bulk assign one party name to manually selected rows
+  const handleBulkUpdatePartyName = async (
+    items: { fingerprint: string; matchKey: string }[],
+    newParty: string,
+    saveMapping: boolean
+  ) => {
+    const cleanParty = newParty.trim().toUpperCase();
+    if (!cleanParty || items.length === 0) return;
+
+    const prevTransactions = transactions;
+    const prevMappings = partyMappings;
+    const idSet = new Set(items.map((i) => i.fingerprint));
+
+    // Optimistic updates
+    setTransactions((prev) =>
+      prev.map((t) => (idSet.has(t.fingerprint) ? { ...t, party_name: cleanParty } : t))
+    );
+    setStoredParties((prev) => {
+      const next = Array.from(new Set([...prev, cleanParty])).sort((a, b) => a.localeCompare(b));
+      try {
+        localStorage.setItem("stored_parties_v2", JSON.stringify(next));
+      } catch (e) {
+        console.warn("Failed to save bulk party to localStorage:", e);
+      }
+      return next;
+    });
+    if (saveMapping) {
+      setPartyMappings((prev) => {
+        const next = { ...prev };
+        for (const item of items) {
+          if (item.matchKey) {
+            next[item.matchKey.toUpperCase()] = cleanParty;
+          }
+        }
+        return next;
+      });
+    }
+
+    try {
+      const res = await fetch("/api/transactions/party/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          save_mapping: saveMapping,
+          updates: items.map((item) => ({
+            fingerprint: item.fingerprint,
+            match_key: item.matchKey,
+            party_name: cleanParty,
+          })),
+        }),
+      });
+      if (!res.ok) {
+        throw new Error("Server rejected bulk party update");
+      }
+    } catch (e) {
+      console.error("Bulk party update failed, rolling back:", e);
+      setTransactions(prevTransactions);
+      setPartyMappings(prevMappings);
+      alert("Failed to bulk update party names on the server. Changes reverted.");
+    }
+  };
+
   // Bulk apply AI suggestions (P2 fix: Single HTTP POST call to /api/transactions/party/bulk)
   const handleApplyAISuggestions = async (
     approved: { fingerprint: string; matchKey: string; partyName: string }[]
@@ -996,6 +1058,7 @@ export default function Home() {
             <TransactionTable
               transactions={filteredTransactions}
               onUpdatePartyName={handleUpdatePartyName}
+              onBulkUpdatePartyName={handleBulkUpdatePartyName}
               storedParties={storedParties}
               autoEditFingerprint={autoEditFingerprint}
             />

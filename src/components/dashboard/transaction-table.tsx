@@ -18,6 +18,11 @@ interface TransactionTableProps {
     newParty: string,
     saveMapping?: boolean
   ) => Promise<void>;
+  onBulkUpdatePartyName?: (
+    items: { fingerprint: string; matchKey: string }[],
+    newParty: string,
+    saveMapping: boolean
+  ) => Promise<void>;
   storedParties?: string[];
   autoEditFingerprint?: string | null;
 }
@@ -25,12 +30,17 @@ interface TransactionTableProps {
 export function TransactionTable({
   transactions,
   onUpdatePartyName,
+  onBulkUpdatePartyName,
   storedParties = [],
   autoEditFingerprint,
 }: TransactionTableProps) {
   const [editingFingerprint, setEditingFingerprint] = useState<string | null>(null);
   const [partyInput, setPartyInput] = useState("");
   const [saveMapping, setSaveMapping] = useState(true);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkPartyInput, setBulkPartyInput] = useState("");
+  const [bulkSaveMapping, setBulkSaveMapping] = useState(true);
+  const [isBulkApplying, setIsBulkApplying] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [suggestIndex, setSuggestIndex] = useState(-1);
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
@@ -40,6 +50,7 @@ export function TransactionTable({
   // B4 fix: Reset page to 1 whenever the transaction list changes
   useEffect(() => {
     setPage(1);
+    setSelectedIds(new Set());
   }, [transactions]);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -223,12 +234,116 @@ export function TransactionTable({
         </div>
       </div>
 
+      {/* Bulk Action Bar (appears when 1+ rows are selected) */}
+      {onBulkUpdatePartyName && selectedIds.size > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-500/40 bg-indigo-950/40 px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-slate-200">
+            <span className="font-semibold text-indigo-300">
+              {selectedIds.size} selected
+            </span>
+            {selectedIds.size < transactions.length && (
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set(transactions.map((t) => t.fingerprint)))}
+                className="text-[11px] text-indigo-300 underline hover:text-indigo-200"
+              >
+                Select all {transactions.length} results
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              list="bulk-party-suggestions"
+              value={bulkPartyInput}
+              onChange={(e) => setBulkPartyInput(e.target.value.toUpperCase())}
+              placeholder="Assign party name to selected..."
+              className="h-7 w-56 rounded border border-indigo-500/60 bg-slate-900 px-2 text-xs text-white uppercase focus:outline-none focus:border-indigo-400"
+            />
+            <datalist id="bulk-party-suggestions">
+              {storedParties.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+            <label
+              className="inline-flex items-center gap-1 text-[11px] text-slate-300 cursor-pointer select-none"
+              title="When checked, saves match keys of selected rows to auto-map future uploads"
+            >
+              <input
+                type="checkbox"
+                checked={bulkSaveMapping}
+                onChange={(e) => setBulkSaveMapping(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 accent-indigo-500 cursor-pointer"
+              />
+              <span>Auto-map</span>
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isBulkApplying || !bulkPartyInput.trim()}
+              onClick={async () => {
+                const targetParty = bulkPartyInput.trim().toUpperCase();
+                if (!targetParty) return;
+                const items = transactions
+                  .filter((t) => selectedIds.has(t.fingerprint))
+                  .map((t) => ({ fingerprint: t.fingerprint, matchKey: t.party_match_key }));
+                if (items.length === 0) return;
+                setIsBulkApplying(true);
+                try {
+                  await onBulkUpdatePartyName(items, targetParty, bulkSaveMapping);
+                  setSelectedIds(new Set());
+                  setBulkPartyInput("");
+                } finally {
+                  setIsBulkApplying(false);
+                }
+              }}
+              className="h-7 px-3 text-[11px] bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {isBulkApplying ? "Applying..." : "Apply to Selected"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedIds(new Set())}
+              className="h-7 px-2.5 text-[11px]"
+            >
+              Clear
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Main Responsive Table */}
       <div className="rounded-xl border border-slate-800 bg-slate-950/80 overflow-hidden shadow-sm">
         <div className="overflow-x-auto overflow-y-visible">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-slate-800 bg-slate-900/90 text-slate-400 uppercase tracking-wider font-semibold">
+                {onBulkUpdatePartyName && (
+                  <th className="py-3 px-2.5 text-center w-9">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all transactions on this page"
+                      checked={
+                        paginatedData.length > 0 &&
+                        paginatedData.every((t) => selectedIds.has(t.fingerprint))
+                      }
+                      onChange={(e) => {
+                        setSelectedIds((prev) => {
+                          const next = new Set(prev);
+                          if (e.target.checked) {
+                            paginatedData.forEach((t) => next.add(t.fingerprint));
+                          } else {
+                            paginatedData.forEach((t) => next.delete(t.fingerprint));
+                          }
+                          return next;
+                        });
+                      }}
+                      className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 accent-indigo-500 cursor-pointer"
+                    />
+                  </th>
+                )}
                 <th className="py-3 px-3 whitespace-nowrap w-[110px]">Bank</th>
                 <th className="py-3 px-3 whitespace-nowrap w-[95px]">Date</th>
                 <th className="py-3 px-3 min-w-[220px] max-w-[380px]">Description</th>
@@ -243,7 +358,7 @@ export function TransactionTable({
             <tbody className="divide-y divide-slate-800/60 font-normal">
               {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-500">
+                  <td colSpan={onBulkUpdatePartyName ? 10 : 9} className="py-12 text-center text-slate-500">
                     No transactions found matching your criteria.
                   </td>
                 </tr>
@@ -252,13 +367,34 @@ export function TransactionTable({
                   const bankStyle = getBankStyle(t.bank);
                   const isEditing = editingFingerprint === t.fingerprint;
                   const isCredit = t.type === "Credit";
+                  const isSelected = selectedIds.has(t.fingerprint);
 
                   return (
                     <tr
                       key={t.fingerprint}
                       style={{ backgroundColor: bankStyle.rowBg }}
-                      className="transition-colors hover:brightness-110"
+                      className={`transition-colors hover:brightness-110 ${
+                        isSelected ? "ring-1 ring-inset ring-indigo-500/60" : ""
+                      }`}
                     >
+                      {onBulkUpdatePartyName && (
+                        <td className="py-2.5 px-2.5 text-center w-9">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select transaction on ${t.date}`}
+                            checked={isSelected}
+                            onChange={(e) => {
+                              setSelectedIds((prev) => {
+                                const next = new Set(prev);
+                                if (e.target.checked) next.add(t.fingerprint);
+                                else next.delete(t.fingerprint);
+                                return next;
+                              });
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-600 bg-slate-900 accent-indigo-500 cursor-pointer"
+                          />
+                        </td>
+                      )}
                       {/* Bank badge */}
                       <td className="py-2.5 px-3 whitespace-nowrap w-[110px]">
                         <span

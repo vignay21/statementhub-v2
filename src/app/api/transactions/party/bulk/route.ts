@@ -11,6 +11,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
+    const shouldSaveMapping = Array.isArray(body) ? true : body?.save_mapping !== false;
     const rawUpdates: Array<{ fingerprint?: string; match_key?: string; party_name: string }> =
       Array.isArray(body) ? body : body?.updates || [];
 
@@ -34,10 +35,12 @@ export async function POST(req: NextRequest) {
       Array.from(uniqueParties).map((name) => savePartyNameInDB(client, name))
     );
 
-    // 2. Persist any match_key mappings
-    for (const u of updates) {
-      if (u.match_key && u.party_name) {
-        await savePartyMappingInDB(client, u.match_key, u.party_name);
+    // 2. Persist any match_key mappings (only when save_mapping is enabled)
+    if (shouldSaveMapping) {
+      for (const u of updates) {
+        if (u.match_key && u.party_name) {
+          await savePartyMappingInDB(client, u.match_key, u.party_name);
+        }
       }
     }
 
