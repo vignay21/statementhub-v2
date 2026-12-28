@@ -12,7 +12,12 @@ import { Badge } from "../ui/badge";
 
 interface TransactionTableProps {
   transactions: Transaction[];
-  onUpdatePartyName: (fingerprint: string, matchKey: string, newParty: string) => Promise<void>;
+  onUpdatePartyName: (
+    fingerprint: string,
+    matchKey: string,
+    newParty: string,
+    saveMapping?: boolean
+  ) => Promise<void>;
   storedParties?: string[];
   autoEditFingerprint?: string | null;
 }
@@ -25,6 +30,7 @@ export function TransactionTable({
 }: TransactionTableProps) {
   const [editingFingerprint, setEditingFingerprint] = useState<string | null>(null);
   const [partyInput, setPartyInput] = useState("");
+  const [saveMapping, setSaveMapping] = useState(true);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [suggestIndex, setSuggestIndex] = useState(-1);
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
@@ -126,6 +132,7 @@ export function TransactionTable({
   const startEditing = (t: Transaction) => {
     setEditingFingerprint(t.fingerprint);
     setPartyInput(t.party_name || "");
+    setSaveMapping(true);
     setShowSuggestions(true);
     setSuggestIndex(-1);
     setTimeout(() => {
@@ -154,7 +161,7 @@ export function TransactionTable({
       setSuggestIndex(-1);
 
       // Trigger optimistic persistence in background
-      await onUpdatePartyName(t.fingerprint, t.party_match_key, finalParty);
+      await onUpdatePartyName(t.fingerprint, t.party_match_key, finalParty, saveMapping);
     }
   };
 
@@ -331,6 +338,18 @@ export function TransactionTable({
                             >
                               Save
                             </button>
+                            <label
+                              className="inline-flex items-center gap-1 text-[10px] text-slate-400 cursor-pointer select-none shrink-0"
+                              title="When checked, saves this match key to auto-map future uploads"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={saveMapping}
+                                onChange={(e) => setSaveMapping(e.target.checked)}
+                                className="h-3 w-3 rounded border-slate-600 bg-slate-900 accent-indigo-500 cursor-pointer"
+                              />
+                              <span>Auto-map</span>
+                            </label>
                           </div>
                         ) : (
                           <div

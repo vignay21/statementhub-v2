@@ -133,7 +133,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { fingerprint, match_key, party_name } = body;
+    const { fingerprint, match_key, party_name, save_mapping } = body;
+    const shouldSaveMapping = save_mapping !== false;
 
     if (typeof party_name !== "string") {
       return NextResponse.json({ error: "party_name must be a string." }, { status: 400 });
@@ -152,7 +153,7 @@ export async function PATCH(req: NextRequest) {
     const tasks: Promise<any>[] = [];
 
     if (cleanParty) {
-      if (match_key) {
+      if (match_key && shouldSaveMapping) {
         tasks.push(savePartyMappingInDB(client, match_key, cleanParty));
       } else {
         tasks.push(savePartyNameInDB(client, cleanParty));

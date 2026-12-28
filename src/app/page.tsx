@@ -330,7 +330,8 @@ export default function Home() {
   const handleUpdatePartyName = async (
     fingerprint: string,
     matchKey: string,
-    newParty: string
+    newParty: string,
+    saveMapping: boolean = true
   ) => {
     const normalizedParty = newParty.trim().toUpperCase();
     const previousTransactions = transactions;
@@ -342,7 +343,7 @@ export default function Home() {
     );
 
     if (normalizedParty) {
-      if (matchKey) {
+      if (matchKey && saveMapping) {
         setPartyMappings((prev) => ({ ...prev, [matchKey.toUpperCase()]: normalizedParty }));
       }
       setStoredParties((prev) => {
@@ -360,7 +361,12 @@ export default function Home() {
       const res = await fetch("/api/transactions/party", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fingerprint, match_key: matchKey, party_name: normalizedParty }),
+        body: JSON.stringify({
+          fingerprint,
+          match_key: matchKey,
+          party_name: normalizedParty,
+          save_mapping: saveMapping,
+        }),
       });
 
       if (!res.ok) {
