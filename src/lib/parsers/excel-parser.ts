@@ -19,6 +19,28 @@ export async function parseExcelStatement(file: File): Promise<ImportedStatement
     raw: false,
   });
 
+  // Backfill literal string formulas (e.g. Canara Bank exports `="003108414675"` with no cached value)
+  if (worksheet["!ref"]) {
+    const range = XLSX.utils.decode_range(worksheet["!ref"]);
+    for (let r = range.s.r; r <= range.e.r; r++) {
+      const row = rawRows[r - range.s.r];
+      if (!row) continue;
+      for (let c = range.s.c; c <= range.e.c; c++) {
+        const addr = XLSX.utils.encode_cell({ r, c });
+        const cell = worksheet[addr] as XLSX.CellObject | undefined;
+        if (!cell?.f) continue;
+
+        const current = String(row[c - range.s.c] ?? "").trim();
+        if (current !== "" && !current.startsWith("=")) continue;
+
+        const strFormulaMatch = cell.f.trim().match(/^=\s*"([^"]*)"\s*$/);
+        if (strFormulaMatch) {
+          row[c - range.s.c] = strFormulaMatch[1];
+        }
+      }
+    }
+  }
+
   if (!rawRows || rawRows.length === 0) {
     throw new Error(`Worksheet in ${file.name} is empty.`);
   }

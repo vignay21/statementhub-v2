@@ -63,6 +63,8 @@ export function isValidUTR(cand: string): boolean {
   if (/^[SM]\d+$/i.test(trimmed)) return false;
   // Valid UTRs / check numbers must contain at least one digit
   if (!/\d/.test(trimmed)) return false;
+  // Reject all-zero placeholders (e.g. Canara Cash Deposit "000000000000")
+  if (/^0+$/.test(trimmed)) return false;
   // Exclude long timestamp/datetime strings
   if (trimmed.length > 24 && trimmed.startsWith("202")) return false;
   return true;
@@ -72,8 +74,14 @@ export function extractIdentifier(description: string, rawReference: string = ""
   const desc = (description || "").trim();
   let ref = (rawReference || "").trim();
 
-  // If rawReference is an IFSC code, reject it immediately
-  if (isIFSCCode(ref)) {
+  // Strip Excel literal string formula wrapper (e.g. ="003108414675" or ='003108414675')
+  const formulaRefMatch = ref.match(/^=\s*["']?([^"']*)["']?\s*$/);
+  if (formulaRefMatch) {
+    ref = formulaRefMatch[1].trim();
+  }
+
+  // If rawReference is an IFSC code or all-zero placeholder, reject it immediately
+  if (isIFSCCode(ref) || /^0+$/.test(ref)) {
     ref = "";
   }
 
