@@ -76,6 +76,11 @@ export function resolvePartyName(
     return "SRI NITHYA HYD";
   }
 
+  // 6. Dr. Reddy's Laboratories (matches DrreddysInvoice / DrReddysInvoice regardless of casing)
+  if (/DrreddysInvoice/i.test(desc)) {
+    return "DR REDDYS";
+  }
+
   return "";
 }
 
